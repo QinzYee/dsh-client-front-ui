@@ -1191,6 +1191,15 @@ html[data-client-front-ui='on'] div:has(> [data-shell-overlay]) [data-slot='side
       return [value, update]
     }
 
+    /** Anchor a portaled picker at a viewport point (context-menu origin). */
+    function pointAnchor(x, y) {
+      return {
+        current: {
+          getBoundingClientRect: () => ({ left: x, top: y, right: x, bottom: y, width: 0, height: 0 }),
+        },
+      }
+    }
+
     const FEATURE_DEFAULTS = {
       recent: true,
       chat: true,
@@ -1788,6 +1797,7 @@ html[data-client-front-ui='on'] div:has(> [data-shell-overlay]) [data-slot='side
         useSessionStatus,
         useShortcuts,
         useHostInfo,
+        renderFactorySlot,
         wbStart,
         wbOpen,
         wbArchive,
@@ -1846,6 +1856,8 @@ html[data-client-front-ui='on'] div:has(> [data-shell-overlay]) [data-slot='side
       const [toast, setToast] = useState(null)
       const [busy, setBusy] = useState(false)
       const [flashId, setFlashId] = useState(null)
+      const [workspacePick, setWorkspacePick] = useState(null)
+      const workspaceAnchorRef = useRef(null)
 
       const list = useSessionsHook((state) => state)
       const items = useWorkspacesHook((state) => state.items)
@@ -2324,14 +2336,48 @@ html[data-client-front-ui='on'] div:has(> [data-shell-overlay]) [data-slot='side
         }
       }, [actions, busy, dialog, showToast])
 
+      /**
+       * Ask for one directory the way the host actually composes the picker.
+       * DSH Desktop injects `__DSH_DIRECTORY_PICKER__` (the official native
+       * surface uses it); otherwise the composed Host Remote serves either the
+       * native chooser or the browse dialog. A Host composed for `browse`
+       * refuses `pick()`, so that answer reports `browse` and the caller opens
+       * the official `workspace.picker` instead of surfacing a wire error.
+       */
+      const pickDirectoryCompat = useCallback(async () => {
+        const bridge = typeof globalThis === 'undefined' ? undefined : globalThis.__DSH_DIRECTORY_PICKER__
+        if (bridge && typeof bridge.pick === 'function') {
+          try {
+            return { path: await bridge.pick() }
+          } catch {
+            // Bridge unavailable in this shell: fall through to the composed Host picker.
+          }
+        }
+        if (!actions.pickDirectory) return { path: null }
+        try {
+          return { path: await actions.pickDirectory() }
+        } catch (error) {
+          const message = error && error.message ? error.message : String(error)
+          if (/directory-picker\/unavailable|needs the native capability|composed picker serves/i.test(message)
+            && typeof renderFactorySlot === 'function') {
+            return { browse: true }
+          }
+          throw error
+        }
+      }, [actions, renderFactorySlot])
+
       const addWorkspace = useCallback(async () => {
         try {
-          const path = actions.pickDirectory ? await actions.pickDirectory() : null
-          if (path && actions.createWorkspace) await actions.createWorkspace({ path })
+          const picked = await pickDirectoryCompat()
+          if (picked.browse) {
+            setWorkspacePick({ mode: 'add', anchor: workspaceAnchorRef })
+            return
+          }
+          if (picked.path && actions.createWorkspace) await actions.createWorkspace({ path: picked.path })
         } catch (error) {
           showToast(error && error.message ? error.message : String(error))
         }
-      }, [actions, showToast])
+      }, [actions, pickDirectoryCompat, showToast])
 
       const newChat = useCallback(async () => {
         try {
@@ -2350,7 +2396,15 @@ html[data-client-front-ui='on'] div:has(> [data-shell-overlay]) [data-slot='side
 
       const setChatWorkspace = useCallback(async () => {
         try {
-          const path = actions.pickDirectory ? await actions.pickDirectory() : null
+          const picked = await pickDirectoryCompat()
+          if (picked.browse) {
+            setWorkspacePick({
+              mode: 'chat',
+              anchor: pointAnchor(menu && menu.x ? menu.x : 16, menu && menu.y ? menu.y : 16),
+            })
+            return
+          }
+          const path = picked.path
           if (!path) return
           const existing = (Array.isArray(items) ? items : []).find((workspace) => workspace.path === path)
           if (existing) {
@@ -2363,7 +2417,7 @@ html[data-client-front-ui='on'] div:has(> [data-shell-overlay]) [data-slot='side
         } catch (error) {
           showToast(error && error.message ? error.message : String(error))
         }
-      }, [actions, items, setChatWorkspaceId, showToast])
+      }, [actions, items, menu, pickDirectoryCompat, setChatWorkspaceId, showToast])
 
       const chatMenuItems = useCallback(() => {
         const chatWorkspace = (Array.isArray(items) ? items : []).find((workspace) => workspace.workspaceId === chatWorkspaceId)
@@ -2650,6 +2704,7 @@ html[data-client-front-ui='on'] div:has(> [data-shell-overlay]) [data-slot='side
                 h('button', {
                   key: 'add',
                   type: 'button',
+                  ref: workspaceAnchorRef,
                   className: 'dswb-iconbtn',
                   title: t('addWorkspace'),
                   'aria-label': t('addWorkspace'),
@@ -2766,6 +2821,24 @@ html[data-client-front-ui='on'] div:has(> [data-shell-overlay]) [data-slot='side
               if (event.key === 'Enter') void confirmDialog()
             },
           })) : null,
+
+        typeof renderFactorySlot === 'function' ? h(React.Fragment, { key: 'workspace-picker' },
+          renderFactorySlot('workspace.picker', {
+            open: workspacePick !== null,
+            anchorRef: workspacePick ? workspacePick.anchor : workspaceAnchorRef,
+            onPick: (id) => {
+              const mode = workspacePick && workspacePick.mode
+              setWorkspacePick(null)
+              if (!id) return
+              if (mode === 'chat') {
+                setChatWorkspaceId(id)
+                return
+              }
+              if (actions.openWorkspace) void actions.openWorkspace(id)
+            },
+            onClose: () => setWorkspacePick(null),
+          }, { fallback: null }),
+        ) : null,
 
         toast ? h('div', { key: 'toast', className: 'dswb-toast', role: 'status' }, [
           h('span', { key: 'm' }, toast.message),
@@ -5561,6 +5634,14 @@ function createMcpPicker(require, kit) {
 `
 
     const CHANGELOG = [
+      {
+        time: '2026-12-02 10:20',
+        title: '0.5.1——2026-12-02 10:20',
+        lines: [
+          '修复「新增工作区」在 Host 仅提供浏览式目录选择时直接报错的问题',
+          '桌面端优先使用系统文件夹选择框；其余环境回退到官方工作区选择器',
+        ],
+      },
       {
         time: '2026-11-27 10:04',
         title: '0.5.0——2026-11-27 10:04',

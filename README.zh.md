@@ -4,7 +4,7 @@
 
 **客户端界面拓展（Client Front UI）** —— 一个包含字体控制、工作区拓展与其他 UI 组件优化三个模块的 DSH Web 扩展插件。
 
-[![version](https://img.shields.io/badge/version-0.5.0-blue.svg)](#更新日志)
+[![version](https://img.shields.io/badge/version-0.5.1-blue.svg)](#更新日志)
 [![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-green.svg)](#兼容性与技术实现)
 [![platform](https://img.shields.io/badge/platform-DSH%20Web-lightgrey.svg)](#兼容性与技术实现)
 
@@ -79,7 +79,7 @@
 ```bash
 dsh plugin --profile desktop add dsh-client-front-ui
 # 或指定版本
-dsh plugin --profile desktop add dsh-client-front-ui@0.5.0
+dsh plugin --profile desktop add dsh-client-front-ui@0.5.1
 ```
 
 ### 方式二：通过 GitHub 仓库安装
@@ -96,7 +96,7 @@ dsh plugin --profile desktop add git+https://github.com/QinzYee/dsh-client-front
 dsh plugin --profile desktop add file:/绝对路径/dsh-client-front-ui
 
 # 从打包好的 tgz 归档安装
-dsh plugin --profile desktop add file:/绝对路径/dsh-client-front-ui-0.5.0.tgz
+dsh plugin --profile desktop add file:/绝对路径/dsh-client-front-ui-0.5.1.tgz
 ```
 
 > **图形界面安装**：你也可以在 DSH Web 中前往 **插件 → 添加插件**，直接输入 npm 包名、Git 仓库 URL、`.tgz` 路径或本地文件夹绝对路径（Windows 下可直接填写如 `F:\plugins\client-front-ui`）。
@@ -173,6 +173,11 @@ A：官方的 `sidebar.workspaces` 属于单占位插槽（Single-slot）。为�
 ---
 
 ## 更新日志
+
+### 0.5.1——2026-12-02 10:20
+
+- 修复「新增工作区」在 Host 仅提供浏览式目录选择时直接报 `directoryPicker.pick needs the native capability` 的问题
+- 桌面端优先使用系统文件夹选择框；其余环境回退到官方的「工作区选择器」，不再把内部错误直接弹给用户
 
 ### 0.5.0——2026-11-27 17:15
 

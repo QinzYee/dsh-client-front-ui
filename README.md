@@ -4,7 +4,7 @@ English | [中文](README.zh.md)
 
 **Client Front UI (客户端界面拓展)** — A DSH Web extension with three interface modules: Font Controller, Workspace Extended, and Other UI Enhancements.
 
-[![version](https://img.shields.io/badge/version-0.5.0-blue.svg)](#changelog)
+[![version](https://img.shields.io/badge/version-0.5.1-blue.svg)](#changelog)
 [![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-green.svg)](#compatibility--architecture)
 [![platform](https://img.shields.io/badge/platform-DSH%20Web-lightgrey.svg)](#compatibility--architecture)
 
@@ -71,7 +71,7 @@ The repository root serves directly as the plugin package root (containing `pack
 ```bash
 dsh plugin --profile desktop add dsh-client-front-ui
 # Or specify a version
-dsh plugin --profile desktop add dsh-client-front-ui@0.5.0
+dsh plugin --profile desktop add dsh-client-front-ui@0.5.1
 ```
 
 ### Option 2: Install from GitHub
@@ -88,7 +88,7 @@ dsh plugin --profile desktop add git+https://github.com/QinzYee/dsh-client-front
 dsh plugin --profile desktop add file:/absolute/path/to/dsh-client-front-ui
 
 # From a packaged .tgz tarball
-dsh plugin --profile desktop add file:/absolute/path/to/dsh-client-front-ui-0.5.0.tgz
+dsh plugin --profile desktop add file:/absolute/path/to/dsh-client-front-ui-0.5.1.tgz
 ```
 
 > **GUI Installation**: You can also navigate to **Plugins → Add Plugin** in DSH Web and enter the npm package name, Git repository URL, `.tgz` path, or local directory path directly (on Windows, paths like `F:\plugins\client-front-ui` work out of the box).
@@ -153,6 +153,11 @@ A: Yes. Toggle off **Workspace Extended** and **Other UI Enhancements** while le
 A: The official `sidebar.workspaces` slot is a single-occupant slot. Implementing the **Recent / Workspaces / Chats** layout requires taking over the slot at a lower priority (`priority: -1`). Disabling the module releases the override and restores the official sidebar automatically.
 
 ## Changelog
+
+### 0.5.1——2026-12-02 10:20
+
+* Fixed **New workspace** failing with `directoryPicker.pick needs the native capability` when the Host only composes the browse picker.
+* DSH Desktop now uses its system folder chooser first; other deployments fall back to the official workspace picker instead of showing the raw wire error.
 
 ### 0.5.0——2026-11-27 17:15
 
